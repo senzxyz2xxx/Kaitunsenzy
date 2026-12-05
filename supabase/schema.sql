@@ -21,8 +21,21 @@ create table if not exists public.farm_accounts (
     mythic_units jsonb default '[]'::jsonb,
     team jsonb default '[]'::jsonb,
     logs jsonb default '[]'::jsonb,
+    power bigint default 0,
+    initial_gems bigint default 0,
+    gems_per_hour bigint default 0,
+    red_stars integer default 0,
+    guild_name text default '',
+    team_up text default '',
     updated_at timestamptz not null default now()
 );
+
+alter table public.farm_accounts add column if not exists power bigint default 0;
+alter table public.farm_accounts add column if not exists initial_gems bigint default 0;
+alter table public.farm_accounts add column if not exists gems_per_hour bigint default 0;
+alter table public.farm_accounts add column if not exists red_stars integer default 0;
+alter table public.farm_accounts add column if not exists guild_name text default '';
+alter table public.farm_accounts add column if not exists team_up text default '';
 
 create index if not exists idx_farm_accounts_updated_at on public.farm_accounts (updated_at desc);
 create index if not exists idx_farm_accounts_license_key on public.farm_accounts (license_key);

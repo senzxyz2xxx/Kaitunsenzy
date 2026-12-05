@@ -8,6 +8,7 @@ import {
   Copy,
   Crown,
   Eye,
+  Flame,
   Gem,
   Globe,
   KeyRound,
@@ -20,12 +21,15 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
+  Shield,
   Sparkles,
   Swords,
   Trash2,
+  TrendingUp,
   Unlock,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
@@ -51,6 +55,12 @@ interface FarmAccount {
   level: number;
   target_level: number;
   gems: number;
+  initial_gems?: number;
+  gems_per_hour?: number;
+  power?: number;
+  red_stars?: number;
+  guild_name?: string;
+  team_up?: string;
   wave: number;
   status: string;
   phase: 'in_progress' | 'completed' | 'failed';
@@ -978,12 +988,52 @@ export default function DashboardPage() {
                               </div>
                             </div>
                             <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
+                              <TrendingUp className="h-4 w-4 text-emerald-400" />
+                              <div>
+                                <div className="text-[10px] text-zinc-500">
+                                  {lang === 'th' ? 'เพชร/ชม.' : 'Gems/hr'}
+                                </div>
+                                <div className="font-semibold text-emerald-300">
+                                  +{(acc.gems_per_hour || 0).toLocaleString()}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
+                              <Zap className="h-4 w-4 text-amber-400" />
+                              <div>
+                                <div className="text-[10px] text-zinc-500">
+                                  {lang === 'th' ? 'พลังทีม' : 'Power'}
+                                </div>
+                                <div className="font-semibold text-white">
+                                  {(acc.power || 0).toLocaleString()}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
                               <Swords className="h-4 w-4 text-fuchsia-400" />
                               <div>
                                 <div className="text-[10px] text-zinc-500">Wave</div>
                                 <div className="font-semibold text-white">{acc.wave || 0}</div>
                               </div>
                             </div>
+                          </div>
+
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-medium text-rose-200">
+                              <Flame className="h-3 w-3 text-rose-400" />
+                              {lang === 'th' ? 'ปั้นแดง' : 'Red Star'}: {acc.red_stars || 0}/4
+                            </span>
+                            {acc.guild_name && (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-medium text-violet-200">
+                                <Shield className="h-3 w-3 text-violet-400" />
+                                {acc.guild_name}
+                              </span>
+                            )}
+                            {acc.team_up && (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-200">
+                                {acc.team_up}
+                              </span>
+                            )}
                           </div>
 
                           <div className="mt-3 truncate text-xs text-zinc-400">
@@ -1307,6 +1357,18 @@ export default function DashboardPage() {
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-400">
                       Gems: <b className="text-cyan-300">{(liveAccount.gems || 0).toLocaleString()}</b>
+                      {' • '}
+                      {lang === 'th' ? 'เพชร/ชม.' : 'Gems/hr'}:{' '}
+                      <b className="text-emerald-300">+{(liveAccount.gems_per_hour || 0).toLocaleString()}</b>
+                      {' • '}
+                      {lang === 'th' ? 'พลัง' : 'Power'}:{' '}
+                      <b className="text-amber-300">{(liveAccount.power || 0).toLocaleString()}</b>
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">
+                      {lang === 'th' ? 'ปั้นแดง' : 'Red Star'}:{' '}
+                      <b className="text-rose-300">{liveAccount.red_stars || 0}/4</b>
+                      {liveAccount.guild_name ? ` • Guild: ${liveAccount.guild_name}` : ''}
+                      {liveAccount.team_up ? ` • ${liveAccount.team_up}` : ''}
                     </div>
                     <div className="mt-0.5 truncate text-[11px] text-fuchsia-300">
                       {[liveAccount.mode, liveAccount.sub_mode, liveAccount.stage_name, liveAccount.difficulty]
