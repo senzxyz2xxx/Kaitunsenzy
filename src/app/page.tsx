@@ -80,7 +80,7 @@ const I18N = {
     refresh: 'รีเฟรช',
     discordLogin: 'เข้าสู่ระบบ Discord',
     keyManager: 'จัดการคีย์',
-    keyPlaceholder: 'วาง License Key (SENZY-...) หรือ Sync Key (APL-...)',
+    keyPlaceholder: 'วาง Sync Key ของไอดี (เช่น APL-WEJ2-TJTX)',
     addKey: 'เพิ่มรหัส',
     trackedKeys: 'รหัสที่ติดตามอยู่:',
     totalAcc: 'ไอดีทั้งหมด',
@@ -92,7 +92,7 @@ const I18N = {
     tabDone: 'เสร็จสิ้น',
     tabSecret: 'ได้ตัวลับ',
     emptyTitle: 'ยังไม่มีข้อมูลไอดีในหมวดนี้',
-    emptyDesc: 'รันสคริปต์ในเกมแล้วนำ License Key หรือ Sync Key มากรอกด้านบน',
+    emptyDesc: 'รันสคริปต์ในเกม ใส่คีย์ SENZY ในตัวรัน แล้วนำ Sync Key (APL-...) มากรอกด้านบน',
     farming: 'กำลังฟาร์ม',
     done: 'เสร็จสิ้น',
     failed: 'ไม่สำเร็จ',
@@ -123,7 +123,7 @@ const I18N = {
     refresh: 'Refresh',
     discordLogin: 'Login Discord',
     keyManager: 'Manage Keys',
-    keyPlaceholder: 'Paste License Key (SENZY-...) or Sync Key (APL-...)',
+    keyPlaceholder: 'Paste Account Sync Key (e.g. APL-WEJ2-TJTX)',
     addKey: 'Add Key',
     trackedKeys: 'Tracked Keys:',
     totalAcc: 'Total Accounts',
@@ -135,7 +135,7 @@ const I18N = {
     tabDone: 'Completed',
     tabSecret: 'Secret Found',
     emptyTitle: 'No accounts in this tab yet',
-    emptyDesc: 'Run the script in Roblox and enter your License Key or Sync Key above',
+    emptyDesc: 'Run the script in Roblox, verify your SENZY key in-game, then paste the Sync Key (APL-...) above',
     farming: 'Farming',
     done: 'Completed',
     failed: 'Failed',
@@ -246,10 +246,7 @@ export default function DashboardPage() {
   const [discordUserId, setDiscordUserId] = useState('');
   const [webhookMsg, setWebhookMsg] = useState('');
 
-  const activeLicenseKey = useMemo(
-    () => keys.find((k) => k.startsWith('SENZY-')) || '',
-    [keys]
-  );
+  const firstSyncKey = keys[0] || '';
 
   const canCreateKeys = useMemo(
     () => Boolean(discordUser && KEY_CREATOR_IDS.has(discordUser.discordId)),
@@ -339,11 +336,8 @@ export default function DashboardPage() {
     }
     if (showSpinner) setLoading(true);
     try {
-      const licenseKeys = keys.filter((k) => k.startsWith('SENZY-'));
-      const syncKeys = keys.filter((k) => !k.startsWith('SENZY-'));
       const params = new URLSearchParams();
-      if (syncKeys.length > 0) params.set('keys', syncKeys.join(','));
-      if (licenseKeys.length > 0) params.set('license_key', licenseKeys[0]);
+      params.set('keys', keys.join(','));
 
       const res = await fetch(`/api/accounts?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json();
@@ -402,9 +396,9 @@ export default function DashboardPage() {
   const openWebhookModal = async () => {
     setWebhookMsg('');
     setShowWebhookModal(true);
-    if (activeLicenseKey) {
+    if (firstSyncKey) {
       const res = await fetch(
-        `/api/webhook-config?license_key=${encodeURIComponent(activeLicenseKey)}`
+        `/api/webhook-config?sync_key=${encodeURIComponent(firstSyncKey)}`
       );
       const data = await res.json();
       if (data.ok && data.config) {
@@ -416,12 +410,12 @@ export default function DashboardPage() {
 
   const saveWebhookConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeLicenseKey) return;
+    if (!firstSyncKey) return;
     const res = await fetch('/api/webhook-config', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        license_key: activeLicenseKey,
+        sync_key: firstSyncKey,
         webhook_url: webhookUrl,
         discord_user_id: discordUserId,
       }),
@@ -437,7 +431,7 @@ export default function DashboardPage() {
     const parts = keyInput
       .split(/[\s,]+/)
       .map((s) => s.trim().toUpperCase())
-      .filter((s) => s.length >= 6);
+      .filter((s) => s.length >= 6 && !s.startsWith('SENZY-'));
     if (parts.length === 0) return;
     setKeys((prev) => Array.from(new Set([...prev, ...parts])));
     setKeyInput('');
@@ -492,7 +486,7 @@ export default function DashboardPage() {
             {lang === 'th' ? '🇹🇭 ไทย' : '🇺🇸 EN'}
           </button>
 
-          {activeLicenseKey && (
+          {firstSyncKey && (
             <button
               onClick={openWebhookModal}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
