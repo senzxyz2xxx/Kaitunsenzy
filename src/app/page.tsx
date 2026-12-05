@@ -34,6 +34,8 @@ interface UnitInfo {
   name: string;
   assetId?: string;
   icon_url?: string;
+  count?: number;
+  rarity?: string;
 }
 
 interface FarmAccount {
@@ -88,7 +90,9 @@ const OWNER_IDS = new Set(['1005357318281641994', '1487524009703903364']);
 const I18N = {
   th: {
     brandSub: 'Farm & Key Panel',
-    navDashboard: 'แดชบอร์ดฟาร์ม',
+    navDashboard: 'แดชบอร์ดทั้งหมด',
+    navGems: 'ฟาร์มเพชร (Gems Farm)',
+    navSecret: 'ฟาร์มตัวลับ (Secret Hunt)',
     navWebhook: 'ตั้งค่า Webhook',
     navKeys: 'จัดการคีย์ (Manage Keys)',
     navSettings: 'ตั้งค่าเว็บ',
@@ -146,7 +150,9 @@ const I18N = {
   },
   en: {
     brandSub: 'Farm & Key Panel',
-    navDashboard: 'Dashboard',
+    navDashboard: 'All Accounts',
+    navGems: 'Gems Farm',
+    navSecret: 'Secret Hunt',
     navWebhook: 'Webhook',
     navKeys: 'Manage Keys',
     navSettings: 'Settings',
@@ -260,6 +266,11 @@ function UnitBadge({ unit, highlight }: { unit: UnitInfo; highlight?: boolean })
         </span>
       )}
       <span className="max-w-[120px] truncate">{unit.name}</span>
+      {(unit.count || 1) > 1 && (
+        <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+          x{unit.count}
+        </span>
+      )}
     </div>
   );
 }
@@ -268,7 +279,9 @@ export default function DashboardPage() {
   const [lang, setLang] = useState<'th' | 'en'>('th');
   const t = I18N[lang];
 
-  const [section, setSection] = useState<'dashboard' | 'webhook' | 'keys' | 'settings'>('dashboard');
+  const [section, setSection] = useState<
+    'dashboard' | 'gems' | 'secret' | 'webhook' | 'keys' | 'settings'
+  >('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [keys, setKeys] = useState<string[]>([]);
@@ -531,19 +544,29 @@ export default function DashboardPage() {
     if (liveAccountKey === k) setLiveAccountKey(null);
   };
 
+  const sectionAccounts = useMemo(() => {
+    if (section === 'gems') {
+      return accounts.filter((a) => a.mode === 'GemsFarm' || a.mode === 'GemsOnly');
+    }
+    if (section === 'secret') {
+      return accounts.filter((a) => a.mode === 'SecretHunt');
+    }
+    return accounts;
+  }, [accounts, section]);
+
   const stats = useMemo(() => {
-    const inProg = accounts.filter((a) => a.phase === 'in_progress').length;
-    const comp = accounts.filter((a) => a.phase === 'completed' || a.phase === 'failed').length;
-    const secrets = accounts.filter((a) => a.has_secret).length;
-    return { total: accounts.length, inProg, comp, secrets };
-  }, [accounts]);
+    const inProg = sectionAccounts.filter((a) => a.phase === 'in_progress').length;
+    const comp = sectionAccounts.filter((a) => a.phase === 'completed' || a.phase === 'failed').length;
+    const secrets = sectionAccounts.filter((a) => a.has_secret).length;
+    return { total: sectionAccounts.length, inProg, comp, secrets };
+  }, [sectionAccounts]);
 
   const filtered = useMemo(() => {
-    if (tab === 'in_progress') return accounts.filter((a) => a.phase === 'in_progress');
-    if (tab === 'completed') return accounts.filter((a) => a.phase === 'completed' || a.phase === 'failed');
-    if (tab === 'secret') return accounts.filter((a) => a.has_secret);
-    return accounts;
-  }, [accounts, tab]);
+    if (tab === 'in_progress') return sectionAccounts.filter((a) => a.phase === 'in_progress');
+    if (tab === 'completed') return sectionAccounts.filter((a) => a.phase === 'completed' || a.phase === 'failed');
+    if (tab === 'secret') return sectionAccounts.filter((a) => a.has_secret);
+    return sectionAccounts;
+  }, [sectionAccounts, tab]);
 
   const liveAccount = useMemo(
     () => accounts.find((a) => a.sync_key === liveAccountKey) || null,
@@ -551,11 +574,13 @@ export default function DashboardPage() {
   );
 
   const navItems: Array<{
-    id: 'dashboard' | 'webhook' | 'keys' | 'settings';
+    id: 'dashboard' | 'gems' | 'secret' | 'webhook' | 'keys' | 'settings';
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
+    { id: 'gems', label: t.navGems, icon: Gem },
+    { id: 'secret', label: t.navSecret, icon: Sparkles },
     { id: 'webhook', label: t.navWebhook, icon: Bell },
     ...(isOwner ? [{ id: 'keys' as const, label: t.navKeys, icon: KeyRound }] : []),
     { id: 'settings', label: t.navSettings, icon: Settings },
@@ -699,11 +724,17 @@ export default function DashboardPage() {
         </header>
 
         <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
-          {/* SECTION 1: DASHBOARD */}
-          {section === 'dashboard' && (
+          {/* SECTION 1: DASHBOARD / GEMS FARM / SECRET HUNT */}
+          {(section === 'dashboard' || section === 'gems' || section === 'secret') && (
             <>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-xl font-bold text-white sm:text-2xl">{t.navDashboard}</h1>
+                <h1 className="text-xl font-bold text-white sm:text-2xl">
+                  {section === 'gems'
+                    ? t.navGems
+                    : section === 'secret'
+                    ? t.navSecret
+                    : t.navDashboard}
+                </h1>
                 <button
                   onClick={() => fetchAccounts(true)}
                   className="hidden items-center gap-1.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3.5 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20 lg:inline-flex"
@@ -890,6 +921,19 @@ export default function DashboardPage() {
                               </div>
                             )}
                           </div>
+
+                          {acc.mythic_units?.length > 0 && (
+                            <div className="mt-3">
+                              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                                Legendary+
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {acc.mythic_units.slice(0, 6).map((u, i) => (
+                                  <UnitBadge key={`m-${i}`} unit={u} />
+                                ))}
+                              </div>
+                            </div>
+                          )}
 
                           {acc.team?.length > 0 && (
                             <div className="mt-3 flex flex-wrap gap-1.5">
