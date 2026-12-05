@@ -1,31 +1,84 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/supabase';
-import { getAvatarHeadshotUrl, getGameIconUrl } from '@/lib/roblox';
+import { getAssetThumbnails, getAvatarHeadshotUrl, getGameIconUrl } from '@/lib/roblox';
 
 export const dynamic = 'force-dynamic';
+
+interface UnitObj {
+  id?: string;
+  name?: string;
+  assetId?: string;
+  icon_url?: string;
+}
+
+function extractAssetIds(arr: unknown, out: Set<string>) {
+  if (!Array.isArray(arr)) return;
+  for (const item of arr) {
+    if (item && typeof item === 'object' && 'assetId' in item) {
+      const clean = String((item as UnitObj).assetId || '').replace(/[^0-9]/g, '');
+      if (clean) out.add(clean);
+    }
+  }
+}
+
+function attachIcons(arr: unknown, thumbMap: Record<string, string>): UnitObj[] {
+  if (!Array.isArray(arr)) return [];
+  return arr.map((item) => {
+    if (typeof item === 'string') {
+      return { name: item };
+    }
+    if (item && typeof item === 'object') {
+      const obj = item as UnitObj;
+      const clean = String(obj.assetId || '').replace(/[^0-9]/g, '');
+      return {
+        ...obj,
+        icon_url: clean ? thumbMap[clean] : undefined,
+      };
+    }
+    return { name: 'Unknown' };
+  });
+}
 
 export async function GET(req: NextRequest) {
   try {
     const keysParam = req.nextUrl.searchParams.get('keys') || '';
+    const licenseParam = req.nextUrl.searchParams.get('license_key')?.trim().toUpperCase() || '';
+
     const keys = keysParam
       .split(',')
       .map((k) => k.trim().toUpperCase())
       .filter((k) => k.length >= 6 && k.length <= 64);
 
-    if (keys.length === 0) {
+    if (keys.length === 0 && !licenseParam) {
       return NextResponse.json({ ok: true, accounts: [] });
     }
 
     const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
+    let query = supabase
       .from('farm_accounts')
       .select('*')
-      .in('sync_key', keys)
       .order('updated_at', { ascending: false });
 
+    if (licenseParam && keys.length > 0) {
+      query = query.or(`license_key.eq.${licenseParam},sync_key.in.(${keys.join(',')})`);
+    } else if (licenseParam) {
+      query = query.eq('license_key', licenseParam);
+    } else {
+      query = query.in('sync_key', keys);
+    }
+
+    const { data, error } = await query;
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
+
+    const assetIds = new Set<string>();
+    for (const row of data || []) {
+      extractAssetIds(row.team, assetIds);
+      extractAssetIds(row.secret_units, assetIds);
+      extractAssetIds(row.mythic_units, assetIds);
+    }
+    const thumbMap = await getAssetThumbnails(Array.from(assetIds));
 
     const enriched = await Promise.all(
       (data || []).map(async (row) => {
@@ -37,6 +90,9 @@ export async function GET(req: NextRequest) {
           ...row,
           game_icon: gameIcon,
           avatar_url: avatarUrl,
+          team: attachIcons(row.team, thumbMap),
+          secret_units: attachIcons(row.secret_units, thumbMap),
+          mythic_units: attachIcons(row.mythic_units, thumbMap),
         };
       })
     );

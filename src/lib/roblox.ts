@@ -1,5 +1,6 @@
 const iconCache = new Map<number, string>();
 const avatarCache = new Map<number, string>();
+const assetThumbCache = new Map<string, string>();
 
 export async function getGameIconUrl(placeId: number): Promise<string | null> {
   if (!placeId) return null;
@@ -51,4 +52,45 @@ export async function getAvatarHeadshotUrl(userId: number | null): Promise<strin
     // Ignore transient Roblox API failures
   }
   return null;
+}
+
+export async function getAssetThumbnails(assetIds: string[]): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  const missing: string[] = [];
+
+  for (const rawId of assetIds) {
+    const clean = String(rawId || '').replace(/[^0-9]/g, '');
+    if (!clean) continue;
+    if (assetThumbCache.has(clean)) {
+      result[clean] = assetThumbCache.get(clean)!;
+    } else if (!missing.includes(clean)) {
+      missing.push(clean);
+    }
+  }
+
+  if (missing.length === 0) return result;
+
+  try {
+    const batch = missing.slice(0, 50);
+    const res = await fetch(
+      `https://thumbnails.roblox.com/v1/assets?assetIds=${batch.join(',')}&returnPolicy=PlaceHolder&size=150x150&format=Png&isCircular=false`,
+      { next: { revalidate: 3600 } }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: Array<{ targetId?: number; imageUrl?: string; state?: string }>;
+      };
+      for (const item of json.data || []) {
+        if (item.targetId && item.imageUrl) {
+          const idStr = String(item.targetId);
+          assetThumbCache.set(idStr, item.imageUrl);
+          result[idStr] = item.imageUrl;
+        }
+      }
+    }
+  } catch {
+    // Ignore transient errors
+  }
+
+  return result;
 }
