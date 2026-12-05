@@ -15,13 +15,13 @@ import {
   LogOut,
   Plus,
   RefreshCw,
-  Shield,
   Sparkles,
   Swords,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
+import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 interface UnitInfo {
   id?: string;
@@ -56,10 +56,11 @@ interface FarmAccount {
   avatar_url: string | null;
 }
 
-interface AdminSession {
+interface DiscordUser {
   discordId: string;
   username: string;
   avatar: string | null;
+  accessToken: string;
 }
 
 interface LicenseKeyRow {
@@ -71,19 +72,21 @@ interface LicenseKeyRow {
   created_at: string;
 }
 
+const KEY_CREATOR_IDS = new Set(['1005357318281641994', '1487524009703903364']);
+
 const I18N = {
   th: {
-    subtitle: 'ติดตามสถานะฟาร์ม Anime Pixel Legends แบบเรียลไทม์ (แยกคีย์ + แจ้งเตือนตัวลับ)',
-    refresh: 'รีเฟรชข้อมูล',
-    adminLogin: 'Admin Discord',
-    adminPanel: 'จัดการคีย์ (Admin)',
+    subtitle: 'ติดตามสถานะฟาร์ม Anime Pixel Legends แบบเรียลไทม์',
+    refresh: 'รีเฟรช',
+    discordLogin: 'เข้าสู่ระบบ Discord',
+    keyManager: 'จัดการคีย์',
     keyPlaceholder: 'วาง License Key (SENZY-...) หรือ Sync Key (APL-...)',
     addKey: 'เพิ่มรหัส',
     trackedKeys: 'รหัสที่ติดตามอยู่:',
     totalAcc: 'ไอดีทั้งหมด',
     inProgress: 'กำลังดำเนินการ',
     completed: 'เสร็จสิ้นแล้ว',
-    secretFound: 'ได้ตัวลับ (Secret/Divine)',
+    secretFound: 'ได้ตัวลับ',
     tabAll: 'ทั้งหมด',
     tabInProg: 'กำลังดำเนินการ',
     tabDone: 'เสร็จสิ้น',
@@ -104,7 +107,7 @@ const I18N = {
     noTeam: 'ยังไม่มีข้อมูลทีม',
     noRare: 'ยังไม่มี Secret หรือ Mythic',
     logsTitle: 'บันทึกการทำงานสด',
-    webhookTitle: 'ตั้งค่าแจ้งเตือน Discord Webhook (เมื่อได้ตัวลับ)',
+    webhookTitle: 'ตั้งค่าแจ้งเตือน Discord Webhook',
     webhookUrl: 'Discord Webhook URL',
     discordUserId: 'Discord User ID (สำหรับปิง @คุณ)',
     saveWebhook: 'บันทึก Webhook',
@@ -116,17 +119,17 @@ const I18N = {
     unlimited: 'ไม่จำกัดจอ',
   },
   en: {
-    subtitle: 'Real-time Anime Pixel Legends Farm Monitor & Secret Alert System',
+    subtitle: 'Real-time Anime Pixel Legends Farm Monitor',
     refresh: 'Refresh',
-    adminLogin: 'Admin Discord',
-    adminPanel: 'Key Manager (Admin)',
+    discordLogin: 'Login Discord',
+    keyManager: 'Manage Keys',
     keyPlaceholder: 'Paste License Key (SENZY-...) or Sync Key (APL-...)',
     addKey: 'Add Key',
     trackedKeys: 'Tracked Keys:',
     totalAcc: 'Total Accounts',
     inProgress: 'In Progress',
     completed: 'Completed',
-    secretFound: 'Secret / Divine Found',
+    secretFound: 'Secret Found',
     tabAll: 'All',
     tabInProg: 'In Progress',
     tabDone: 'Completed',
@@ -147,13 +150,13 @@ const I18N = {
     noTeam: 'No team data yet',
     noRare: 'No Secret or Mythic units yet',
     logsTitle: 'Live Activity Logs',
-    webhookTitle: 'Discord Webhook Alert (On Secret Drop)',
+    webhookTitle: 'Discord Webhook Alert',
     webhookUrl: 'Discord Webhook URL',
     discordUserId: 'Discord User ID (to @ping you)',
     saveWebhook: 'Save Webhook',
     webhookSaved: 'Webhook settings saved!',
-    genNormal: 'Generate Normal Key (Max 10 Screens)',
-    genPremium: 'Generate Premium Key (Unlimited)',
+    genNormal: 'Normal Key (Max 10 Screens)',
+    genPremium: 'Premium Key (Unlimited)',
     notePlaceholder: 'Note (e.g. customer name)',
     devices: 'Devices',
     unlimited: 'Unlimited',
@@ -190,7 +193,7 @@ function formatTimeAgo(updatedAt: string, lang: 'th' | 'en') {
     return `${Math.floor(diff / 3600)}h ago`;
   }
   if (diff < 10) return 'เมื่อสักครู่';
-  if (diff < 60) return `${diff} วินาทีที่แล้ว`;
+  if (diff < 60) return `${diff} วิที่แล้ว`;
   if (diff < 3600) return `${Math.floor(diff / 60)} นาทีที่แล้ว`;
   return `${Math.floor(diff / 3600)} ชม.ที่แล้ว`;
 }
@@ -198,7 +201,7 @@ function formatTimeAgo(updatedAt: string, lang: 'th' | 'en') {
 function UnitBadge({ unit, highlight }: { unit: UnitInfo; highlight?: boolean }) {
   return (
     <div
-      className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs ${
+      className={`inline-flex items-center gap-1.5 rounded-xl border px-2 py-1 text-xs ${
         highlight
           ? 'border-amber-400/40 bg-amber-500/15 text-amber-200 font-semibold'
           : 'border-violet-500/30 bg-violet-500/15 text-violet-200'
@@ -208,14 +211,14 @@ function UnitBadge({ unit, highlight }: { unit: UnitInfo; highlight?: boolean })
         <img
           src={unit.icon_url}
           alt={unit.name}
-          className="h-6 w-6 rounded-md border border-white/15 object-cover"
+          className="h-5 w-5 rounded-md border border-white/15 object-cover sm:h-6 sm:w-6"
         />
       ) : (
-        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10 text-[10px]">
+        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/10 text-[10px] sm:h-6 sm:w-6">
           ★
         </span>
       )}
-      <span>{unit.name}</span>
+      <span className="max-w-[120px] truncate">{unit.name}</span>
     </div>
   );
 }
@@ -231,9 +234,9 @@ export default function DashboardPage() {
   const [liveAccountKey, setLiveAccountKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // Admin & Keys
-  const [admin, setAdmin] = useState<AdminSession | null>(null);
-  const [showAdminModal, setShowAdminModal] = useState(false);
+  // Supabase Discord Auth
+  const [discordUser, setDiscordUser] = useState<DiscordUser | null>(null);
+  const [showKeyModal, setShowKeyModal] = useState(false);
   const [adminKeys, setAdminKeys] = useState<LicenseKeyRow[]>([]);
   const [keyNote, setKeyNote] = useState('');
 
@@ -248,6 +251,11 @@ export default function DashboardPage() {
     [keys]
   );
 
+  const canCreateKeys = useMemo(
+    () => Boolean(discordUser && KEY_CREATOR_IDS.has(discordUser.discordId)),
+    [discordUser]
+  );
+
   useEffect(() => {
     try {
       const savedLang = localStorage.getItem('apl_lang');
@@ -260,12 +268,42 @@ export default function DashboardPage() {
     } catch {
       // ignore
     }
-    fetch('/api/auth/me')
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.admin) setAdmin(d.admin);
-      })
-      .catch(() => {});
+
+    const sb = getSupabaseBrowser();
+    if (!sb) return;
+
+    const syncSession = async () => {
+      const { data } = await sb.auth.getSession();
+      const sess = data.session;
+      if (sess?.user) {
+        const u = sess.user;
+        const dId = String(
+          u.user_metadata?.provider_id ||
+            u.identities?.find((i) => i.provider === 'discord')?.id ||
+            ''
+        );
+        const dName = String(
+          u.user_metadata?.custom_claims?.global_name ||
+            u.user_metadata?.full_name ||
+            u.user_metadata?.name ||
+            'Discord User'
+        );
+        setDiscordUser({
+          discordId: dId,
+          username: dName,
+          avatar: u.user_metadata?.avatar_url || null,
+          accessToken: sess.access_token,
+        });
+      } else {
+        setDiscordUser(null);
+      }
+    };
+
+    syncSession();
+    const { data: sub } = sb.auth.onAuthStateChange(() => {
+      syncSession();
+    });
+    return () => sub.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -276,6 +314,23 @@ export default function DashboardPage() {
       // ignore
     }
   }, [keys, lang]);
+
+  const handleDiscordLogin = async () => {
+    const sb = getSupabaseBrowser();
+    if (!sb) return;
+    await sb.auth.signInWithOAuth({
+      provider: 'discord',
+      options: { redirectTo: window.location.origin },
+    });
+  };
+
+  const handleDiscordLogout = async () => {
+    const sb = getSupabaseBrowser();
+    if (!sb) return;
+    await sb.auth.signOut();
+    setDiscordUser(null);
+    setShowKeyModal(false);
+  };
 
   const fetchAccounts = async (showSpinner = false) => {
     if (keys.length === 0) {
@@ -309,15 +364,23 @@ export default function DashboardPage() {
   }, [keys]);
 
   const loadAdminKeys = async () => {
-    const res = await fetch('/api/admin/keys', { cache: 'no-store' });
+    if (!discordUser) return;
+    const res = await fetch('/api/admin/keys', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${discordUser.accessToken}` },
+    });
     const data = await res.json();
     if (data.ok) setAdminKeys(data.keys || []);
   };
 
   const handleGenerateKey = async (tier: 'normal' | 'premium') => {
+    if (!discordUser) return;
     const res = await fetch('/api/admin/keys', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${discordUser.accessToken}`,
+      },
       body: JSON.stringify({ tier, note: keyNote }),
     });
     const data = await res.json();
@@ -328,7 +391,11 @@ export default function DashboardPage() {
   };
 
   const handleDeleteAdminKey = async (keyCode: string) => {
-    await fetch(`/api/admin/keys?key=${encodeURIComponent(keyCode)}`, { method: 'DELETE' });
+    if (!discordUser) return;
+    await fetch(`/api/admin/keys?key=${encodeURIComponent(keyCode)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${discordUser.accessToken}` },
+    });
     loadAdminKeys();
   };
 
@@ -401,25 +468,25 @@ export default function DashboardPage() {
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
       {/* Header */}
-      <div className="mb-8 flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl lg:flex-row lg:items-center">
+      <div className="mb-5 flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl sm:mb-8 sm:p-6 lg:flex-row lg:items-center">
         <div>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-fuchsia-500/25">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-fuchsia-500/25">
               <Sparkles className="h-5 w-5 text-white" />
             </span>
-            <h1 className="bg-gradient-to-r from-white via-fuchsia-200 to-violet-300 bg-clip-text text-2xl font-bold text-transparent">
+            <h1 className="bg-gradient-to-r from-white via-fuchsia-200 to-violet-300 bg-clip-text text-xl font-bold text-transparent sm:text-2xl">
               SENZY Live Farm Monitor
             </h1>
           </div>
-          <p className="mt-1 text-sm text-zinc-400">{t.subtitle}</p>
+          <p className="mt-1 text-xs text-zinc-400 sm:text-sm">{t.subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setLang(lang === 'th' ? 'en' : 'th')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.1]"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/[0.1]"
           >
             <Globe className="h-4 w-4 text-fuchsia-300" />
             {lang === 'th' ? '🇹🇭 ไทย' : '🇺🇸 EN'}
@@ -428,49 +495,60 @@ export default function DashboardPage() {
           {activeLicenseKey && (
             <button
               onClick={openWebhookModal}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
             >
               <Bell className="h-4 w-4" />
               Webhook
             </button>
           )}
 
-          {admin ? (
-            <div className="flex items-center gap-2">
+          {discordUser ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-3 py-1 text-xs text-white">
+                {discordUser.avatar && (
+                  <img
+                    src={discordUser.avatar}
+                    alt={discordUser.username}
+                    className="h-5 w-5 rounded-full"
+                  />
+                )}
+                <span className="max-w-[110px] truncate font-medium">{discordUser.username}</span>
+              </div>
+
+              {canCreateKeys && (
+                <button
+                  onClick={() => {
+                    setShowKeyModal(true);
+                    loadAdminKeys();
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  {t.keyManager}
+                </button>
+              )}
+
               <button
-                onClick={() => {
-                  setShowAdminModal(true);
-                  loadAdminKeys();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
-              >
-                <Shield className="h-4 w-4" />
-                {t.adminPanel}
-              </button>
-              <button
-                onClick={async () => {
-                  await fetch('/api/auth/logout', { method: 'POST' });
-                  setAdmin(null);
-                }}
-                className="rounded-xl border border-white/10 bg-white/[0.04] p-2 text-zinc-400 hover:text-white"
+                onClick={handleDiscordLogout}
+                className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-2.5 text-zinc-400 hover:text-white"
                 title="Logout"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
           ) : (
-            <a
-              href="/api/auth/discord"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+            <button
+              onClick={handleDiscordLogin}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
             >
               <LogIn className="h-4 w-4" />
-              {t.adminLogin}
-            </a>
+              {t.discordLogin}
+            </button>
           )}
 
           <button
             onClick={() => fetchAccounts(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-4 py-2 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/10 px-3.5 py-1.5 text-xs font-semibold text-fuchsia-200 transition hover:bg-fuchsia-500/20"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             {t.refresh}
@@ -479,8 +557,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Add Key Bar */}
-      <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
-        <form onSubmit={handleAddKey} className="flex flex-col gap-3 sm:flex-row">
+      <div className="mb-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl sm:mb-6 sm:p-5">
+        <form onSubmit={handleAddKey} className="flex flex-col gap-2.5 sm:flex-row sm:gap-3">
           <div className="relative flex-1">
             <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fuchsia-400" />
             <input
@@ -493,7 +571,7 @@ export default function DashboardPage() {
           </div>
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-600/20 transition hover:brightness-110"
+            className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-fuchsia-600/20 transition hover:brightness-110"
           >
             <Plus className="h-4 w-4" />
             {t.addKey}
@@ -501,7 +579,7 @@ export default function DashboardPage() {
         </form>
 
         {keys.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <span className="text-xs text-zinc-400">{t.trackedKeys}</span>
             {keys.map((k) => (
               <span
@@ -509,16 +587,10 @@ export default function DashboardPage() {
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs font-semibold ${getKeyColor(k)}`}
               >
                 {k}
-                <button
-                  onClick={() => navigator.clipboard.writeText(k)}
-                  className="opacity-70 hover:opacity-100"
-                >
+                <button onClick={() => navigator.clipboard.writeText(k)} className="opacity-70 hover:opacity-100">
                   <Copy className="h-3 w-3" />
                 </button>
-                <button
-                  onClick={() => removeKey(k)}
-                  className="opacity-70 hover:text-red-300 hover:opacity-100"
-                >
+                <button onClick={() => removeKey(k)} className="opacity-70 hover:text-red-300 hover:opacity-100">
                   <X className="h-3 w-3" />
                 </button>
               </span>
@@ -528,27 +600,27 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats Summary */}
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-          <div className="text-xs text-zinc-400">{t.totalAcc}</div>
-          <div className="mt-1 text-2xl font-bold text-white">{stats.total}</div>
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:mb-6 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 sm:p-4">
+          <div className="text-[11px] text-zinc-400 sm:text-xs">{t.totalAcc}</div>
+          <div className="mt-1 text-xl font-bold text-white sm:text-2xl">{stats.total}</div>
         </div>
-        <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4">
-          <div className="text-xs text-cyan-300">{t.inProgress}</div>
-          <div className="mt-1 text-2xl font-bold text-cyan-200">{stats.inProg}</div>
+        <div className="rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-3.5 sm:p-4">
+          <div className="text-[11px] text-cyan-300 sm:text-xs">{t.inProgress}</div>
+          <div className="mt-1 text-xl font-bold text-cyan-200 sm:text-2xl">{stats.inProg}</div>
         </div>
-        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-          <div className="text-xs text-emerald-300">{t.completed}</div>
-          <div className="mt-1 text-2xl font-bold text-emerald-200">{stats.comp}</div>
+        <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3.5 sm:p-4">
+          <div className="text-[11px] text-emerald-300 sm:text-xs">{t.completed}</div>
+          <div className="mt-1 text-xl font-bold text-emerald-200 sm:text-2xl">{stats.comp}</div>
         </div>
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
-          <div className="text-xs text-amber-300">{t.secretFound}</div>
-          <div className="mt-1 text-2xl font-bold text-amber-200">{stats.secrets}</div>
+        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3.5 sm:p-4">
+          <div className="text-[11px] text-amber-300 sm:text-xs">{t.secretFound}</div>
+          <div className="mt-1 text-xl font-bold text-amber-200 sm:text-2xl">{stats.secrets}</div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2">
+      {/* Filter Tabs (horizontally scrollable on mobile) */}
+      <div className="mb-5 flex gap-2 overflow-x-auto pb-1 sm:mb-6">
         {[
           { id: 'all', label: `${t.tabAll} (${stats.total})` },
           { id: 'in_progress', label: `${t.tabInProg} (${stats.inProg})` },
@@ -558,7 +630,7 @@ export default function DashboardPage() {
           <button
             key={item.id}
             onClick={() => setTab(item.id as typeof tab)}
-            className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+            className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
               tab === item.id
                 ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-fuchsia-600/20'
                 : 'border border-white/10 bg-white/[0.03] text-zinc-400 hover:bg-white/[0.07] hover:text-white'
@@ -571,13 +643,13 @@ export default function DashboardPage() {
 
       {/* Accounts Grid */}
       {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-8 text-center sm:p-12">
           <KeyRound className="mx-auto mb-3 h-10 w-10 text-zinc-600" />
-          <p className="text-base font-medium text-zinc-300">{t.emptyTitle}</p>
-          <p className="mt-1 text-sm text-zinc-500">{t.emptyDesc}</p>
+          <p className="text-sm font-medium text-zinc-300 sm:text-base">{t.emptyTitle}</p>
+          <p className="mt-1 text-xs text-zinc-500 sm:text-sm">{t.emptyDesc}</p>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 sm:gap-5">
           {filtered.map((acc) => {
             const pct = Math.min(
               100,
@@ -591,12 +663,12 @@ export default function DashboardPage() {
             return (
               <div
                 key={acc.sync_key}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl transition hover:border-fuchsia-500/40"
+                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl transition hover:border-fuchsia-500/40 sm:p-5"
               >
                 <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/50">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/50 sm:h-12 sm:w-12">
                         {acc.game_icon ? (
                           <img src={acc.game_icon} alt="Game" className="h-full w-full object-cover" />
                         ) : (
@@ -605,11 +677,11 @@ export default function DashboardPage() {
                           </div>
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-white">{acc.username}</span>
+                          <span className="truncate font-semibold text-white">{acc.username}</span>
                           <span
-                            className={`h-2 w-2 rounded-full ${
+                            className={`h-2 w-2 shrink-0 rounded-full ${
                               online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-zinc-600'
                             }`}
                           />
@@ -625,28 +697,26 @@ export default function DashboardPage() {
                     </div>
 
                     {acc.phase === 'completed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-300">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                         <CheckCircle2 className="h-3.5 w-3.5" /> {t.done}
                       </span>
                     ) : acc.phase === 'failed' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-xs font-medium text-rose-300">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-300">
                         <XCircle className="h-3.5 w-3.5" /> {t.failed}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-xs font-medium text-cyan-300">
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-300">
                         <Activity className="h-3.5 w-3.5 animate-pulse" /> {t.farming}
                       </span>
                     )}
                   </div>
 
-                  {/* Mode & Stage Tag */}
                   <div className="mt-3 truncate rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-fuchsia-200">
                     {modeDesc}
                   </div>
 
-                  {/* Secret Status */}
                   <div
-                    className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+                    className={`mt-3 rounded-xl border px-3 py-2.5 text-xs ${
                       acc.has_secret
                         ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
                         : 'border-white/10 bg-black/30 text-zinc-400'
@@ -664,7 +734,6 @@ export default function DashboardPage() {
                     )}
                   </div>
 
-                  {/* Team Preview Icons */}
                   {acc.team?.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {acc.team.map((u, i) => (
@@ -673,7 +742,6 @@ export default function DashboardPage() {
                     </div>
                   )}
 
-                  {/* Level Progress */}
                   <div className="mt-4">
                     <div className="mb-1.5 flex items-center justify-between text-xs">
                       <span className="text-zinc-400">
@@ -689,7 +757,6 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  {/* Gems & Wave */}
                   <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
                     <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
                       <Gem className="h-4 w-4 text-cyan-400" />
@@ -732,15 +799,15 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Live Details Modal */}
+      {/* Live Details Modal (Mobile Responsive) */}
       {liveAccount && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-              <div className="flex items-center gap-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#110f1b] px-4 py-3.5 sm:px-6 sm:py-4">
+              <div className="flex items-center gap-2.5">
                 <Activity className="h-5 w-5 text-fuchsia-400" />
                 <div>
-                  <h2 className="font-semibold text-white">
+                  <h2 className="text-sm font-semibold text-white sm:text-base">
                     {t.detailsTitle} — {liveAccount.username}
                   </h2>
                   <p className="font-mono text-xs text-fuchsia-300">{liveAccount.sync_key}</p>
@@ -754,7 +821,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <div className="grid gap-5 p-6 md:grid-cols-2">
+            <div className="grid gap-4 p-4 sm:gap-5 sm:p-6 md:grid-cols-2">
               <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-black/60 p-4">
                 <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
                   {liveAccount.game_icon && (
@@ -764,14 +831,14 @@ export default function DashboardPage() {
                       className="h-12 w-12 rounded-xl border border-white/15 object-cover"
                     />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-sm font-semibold text-white">
-                      Wave {liveAccount.wave} • Level {liveAccount.level}/{liveAccount.target_level}
+                      Wave {liveAccount.wave} • Lv.{liveAccount.level}/{liveAccount.target_level}
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-400">
                       Gems: <b className="text-cyan-300">{(liveAccount.gems || 0).toLocaleString()}</b>
                     </div>
-                    <div className="mt-0.5 text-[11px] text-fuchsia-300">
+                    <div className="mt-0.5 truncate text-[11px] text-fuchsia-300">
                       {[liveAccount.mode, liveAccount.sub_mode, liveAccount.stage_name, liveAccount.difficulty]
                         .filter(Boolean)
                         .join(' • ')}
@@ -812,7 +879,7 @@ export default function DashboardPage() {
                   <span>{t.logsTitle}</span>
                   <span className="text-emerald-400">● Live 2.5s</span>
                 </div>
-                <div className="h-64 space-y-1.5 overflow-y-auto font-mono text-xs">
+                <div className="h-56 space-y-1.5 overflow-y-auto font-mono text-xs sm:h-64">
                   {(liveAccount.logs || []).length > 0 ? (
                     [...liveAccount.logs].reverse().map((line, i) => (
                       <div key={i} className="rounded bg-white/[0.03] px-2.5 py-1 text-zinc-300">
@@ -832,9 +899,9 @@ export default function DashboardPage() {
       {/* Webhook Config Modal */}
       {showWebhookModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#110f1b] p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#110f1b] p-5 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="flex items-center gap-2 font-semibold text-white">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-white sm:text-base">
                 <Bell className="h-5 w-5 text-amber-400" />
                 {t.webhookTitle}
               </h3>
@@ -850,7 +917,7 @@ export default function DashboardPage() {
                   value={webhookUrl}
                   onChange={(e) => setWebhookUrl(e.target.value)}
                   placeholder="https://discord.com/api/webhooks/..."
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                 />
               </div>
               <div>
@@ -860,7 +927,7 @@ export default function DashboardPage() {
                   value={discordUserId}
                   onChange={(e) => setDiscordUserId(e.target.value)}
                   placeholder="1005357318281641994"
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white outline-none focus:border-amber-400"
+                  className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-white outline-none focus:border-amber-400"
                 />
               </div>
               {webhookMsg && <p className="text-xs text-emerald-400">{webhookMsg}</p>}
@@ -875,26 +942,24 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Admin Key Generator Modal */}
-      {showAdminModal && admin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-2xl rounded-2xl border border-emerald-500/30 bg-[#110f1b] p-6 shadow-2xl">
+      {/* Key Generator Modal */}
+      {showKeyModal && canCreateKeys && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-emerald-500/30 bg-[#110f1b] p-4 shadow-2xl sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Shield className="h-5 w-5 text-emerald-400" />
+                <KeyRound className="h-5 w-5 text-emerald-400" />
                 <div>
-                  <h3 className="font-semibold text-white">{t.adminPanel}</h3>
-                  <p className="text-xs text-zinc-400">
-                    Admin: {admin.username} ({admin.discordId})
-                  </p>
+                  <h3 className="text-sm font-semibold text-white sm:text-base">{t.keyManager}</h3>
+                  <p className="text-xs text-zinc-400">{discordUser?.username}</p>
                 </div>
               </div>
-              <button onClick={() => setShowAdminModal(false)} className="text-zinc-400 hover:text-white">
+              <button onClick={() => setShowKeyModal(false)} className="text-zinc-400 hover:text-white">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mb-4 space-y-2.5 rounded-xl border border-white/10 bg-black/40 p-4">
+            <div className="mb-4 space-y-2.5 rounded-xl border border-white/10 bg-black/40 p-3.5 sm:p-4">
               <input
                 type="text"
                 value={keyNote}
@@ -905,14 +970,14 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   onClick={() => handleGenerateKey('normal')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cyan-600/25 border border-cyan-500/40 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-600/35"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-cyan-500/40 bg-cyan-600/25 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-600/35"
                 >
                   <KeyRound className="h-4 w-4" />
                   {t.genNormal}
                 </button>
                 <button
                   onClick={() => handleGenerateKey('premium')}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500/25 border border-amber-400/40 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/35"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/25 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/35"
                 >
                   <Crown className="h-4 w-4" />
                   {t.genPremium}
@@ -924,11 +989,11 @@ export default function DashboardPage() {
               {adminKeys.map((k) => (
                 <div
                   key={k.key_code}
-                  className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-xs"
                 >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-white">{k.key_code}</span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-mono font-bold text-white">{k.key_code}</span>
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                           k.tier === 'premium'
@@ -945,7 +1010,7 @@ export default function DashboardPage() {
                       {k.note ? ` • ${k.note}` : ''}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <button
                       onClick={() => navigator.clipboard.writeText(k.key_code)}
                       className="rounded-lg bg-white/10 p-1.5 text-zinc-300 hover:text-white"

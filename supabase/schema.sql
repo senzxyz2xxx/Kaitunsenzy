@@ -21,15 +21,8 @@ create table if not exists public.farm_accounts (
     mythic_units jsonb default '[]'::jsonb,
     team jsonb default '[]'::jsonb,
     logs jsonb default '[]'::jsonb,
-    snapshot_b64 text,
     updated_at timestamptz not null default now()
 );
-
-alter table public.farm_accounts add column if not exists license_key text;
-alter table public.farm_accounts add column if not exists sub_mode text default 'Infinity';
-alter table public.farm_accounts add column if not exists stage_name text default '';
-alter table public.farm_accounts add column if not exists difficulty text default '';
-alter table public.farm_accounts add column if not exists secret_notified boolean default false;
 
 create index if not exists idx_farm_accounts_updated_at on public.farm_accounts (updated_at desc);
 create index if not exists idx_farm_accounts_license_key on public.farm_accounts (license_key);

@@ -1,9 +1,33 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAdminFromCookies } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 export const dynamic = 'force-dynamic';
+
+const ALLOWED_DISCORD_IDS = new Set([
+  '1005357318281641994',
+  '1487524009703903364',
+]);
+
+async function verifyDiscordOwner(req: NextRequest): Promise<string | null> {
+  const auth = req.headers.get('authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return null;
+
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data?.user) return null;
+
+  const user = data.user;
+  const metaId = String(user.user_metadata?.provider_id || user.user_metadata?.sub || '');
+  const identityId = String(
+    user.identities?.find((i) => i.provider === 'discord')?.id || ''
+  );
+
+  if (ALLOWED_DISCORD_IDS.has(metaId)) return metaId;
+  if (ALLOWED_DISCORD_IDS.has(identityId)) return identityId;
+  return null;
+}
 
 function genKey(tier: 'normal' | 'premium'): string {
   const prefix = tier === 'premium' ? 'SENZY-PREM' : 'SENZY-NORM';
@@ -12,9 +36,9 @@ function genKey(tier: 'normal' | 'premium'): string {
   return `${prefix}-${r1}-${r2}`;
 }
 
-export async function GET() {
-  const admin = getAdminFromCookies();
-  if (!admin) {
+export async function GET(req: NextRequest) {
+  const discordId = await verifyDiscordOwner(req);
+  if (!discordId) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -43,8 +67,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const admin = getAdminFromCookies();
-  if (!admin) {
+  const discordId = await verifyDiscordOwner(req);
+  if (!discordId) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -63,7 +87,7 @@ export async function POST(req: NextRequest) {
         tier,
         max_devices: maxDevices,
         active: true,
-        created_by: admin.discordId,
+        created_by: discordId,
         note,
       })
       .select()
@@ -81,8 +105,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const admin = getAdminFromCookies();
-  if (!admin) {
+  const discordId = await verifyDiscordOwner(req);
+  if (!discordId) {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
   }
 
