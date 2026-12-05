@@ -1322,8 +1322,8 @@ export default function DashboardPage() {
       {/* Live Details Modal */}
       {liveAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#110f1b] px-4 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#110f1b] px-4 py-3 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <Activity className="h-5 w-5 text-fuchsia-400" />
                 <div>
@@ -1341,7 +1341,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            <div className="grid gap-4 p-4 sm:gap-5 sm:p-6 md:grid-cols-2">
+            <div className="grid flex-1 gap-4 overflow-y-auto p-4 sm:gap-5 sm:p-5 md:grid-cols-2">
               <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-black/60 p-4">
                 <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
                   {liveAccount.game_icon && (
@@ -1393,7 +1393,7 @@ export default function DashboardPage() {
                   <div className="mb-2 text-xs font-semibold text-fuchsia-300">
                     Summon History
                   </div>
-                  <div className="space-y-3 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
+                  <div className="max-h-48 space-y-2.5 overflow-y-auto rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
                     {(() => {
                       const allHistory = [
                         ...(liveAccount.secret_units || []),
