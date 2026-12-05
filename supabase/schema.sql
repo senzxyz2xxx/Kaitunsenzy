@@ -32,12 +32,17 @@ create table if not exists public.license_keys (
     tier text not null default 'normal',
     max_devices integer not null default 10,
     active boolean not null default true,
+    hwid text,
+    hwid_lock boolean not null default true,
     created_by text,
     note text default '',
     webhook_url text default '',
     discord_user_id text default '',
     created_at timestamptz not null default now()
 );
+
+alter table public.license_keys add column if not exists hwid text;
+alter table public.license_keys add column if not exists hwid_lock boolean not null default true;
 
 create table if not exists public.license_devices (
     license_key text not null references public.license_keys(key_code) on delete cascade,
@@ -47,11 +52,21 @@ create table if not exists public.license_devices (
     primary key (license_key, user_id)
 );
 
+create table if not exists public.user_webhooks (
+    discord_id text primary key,
+    webhook_url text default '',
+    discord_user_id text default '',
+    sync_keys jsonb default '[]'::jsonb,
+    updated_at timestamptz not null default now()
+);
+
 alter table public.farm_accounts enable row level security;
 alter table public.license_keys enable row level security;
 alter table public.license_devices enable row level security;
+alter table public.user_webhooks enable row level security;
 
 grant usage on schema public to postgres, anon, authenticated, service_role;
 grant all privileges on table public.farm_accounts to postgres, service_role;
 grant all privileges on table public.license_keys to postgres, service_role;
 grant all privileges on table public.license_devices to postgres, service_role;
+grant all privileges on table public.user_webhooks to postgres, service_role;

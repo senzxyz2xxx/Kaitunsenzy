@@ -75,15 +75,39 @@ export async function POST(req: NextRequest) {
     }
 
     // Fire Discord Webhook from server when Secret is obtained for the first time
-    if (hasSecret && !secretNotified && licenseKey) {
-      const { data: keyRow } = await supabase
-        .from('license_keys')
-        .select('webhook_url, discord_user_id')
-        .eq('key_code', licenseKey)
-        .maybeSingle();
+    if (hasSecret && !secretNotified) {
+      let targetWebhook = '';
+      let targetMentionId = '';
 
-      if (keyRow?.webhook_url && keyRow.webhook_url.startsWith('http')) {
-        const mention = keyRow.discord_user_id ? `<@${keyRow.discord_user_id}>` : '@everyone';
+      // 1. Check user_webhooks matching this sync_key
+      const { data: userHooks } = await supabase
+        .from('user_webhooks')
+        .select('webhook_url, discord_user_id, sync_keys');
+      if (Array.isArray(userHooks)) {
+        const matched = userHooks.find(
+          (uh) => Array.isArray(uh.sync_keys) && uh.sync_keys.includes(syncKey) && uh.webhook_url
+        );
+        if (matched) {
+          targetWebhook = matched.webhook_url;
+          targetMentionId = matched.discord_user_id || '';
+        }
+      }
+
+      // 2. Fallback to license_keys webhook
+      if (!targetWebhook && licenseKey) {
+        const { data: keyRow } = await supabase
+          .from('license_keys')
+          .select('webhook_url, discord_user_id')
+          .eq('key_code', licenseKey)
+          .maybeSingle();
+        if (keyRow?.webhook_url) {
+          targetWebhook = keyRow.webhook_url;
+          targetMentionId = keyRow.discord_user_id || '';
+        }
+      }
+
+      if (targetWebhook && targetWebhook.startsWith('http')) {
+        const mention = targetMentionId ? `<@${targetMentionId}>` : '@everyone';
         const secretNames = formatUnitNames(body.secret_units);
         const webhookPayload = {
           content: `${mention} 🎉 **พบตัวลับ (Secret / Divine) แล้ว!**`,
@@ -104,7 +128,7 @@ export async function POST(req: NextRequest) {
         };
 
         try {
-          await fetch(keyRow.webhook_url, {
+          await fetch(targetWebhook, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(webhookPayload),

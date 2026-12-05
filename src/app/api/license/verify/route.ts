@@ -7,6 +7,7 @@ export async function POST(req: NextRequest) {
     const keyCode = typeof body.license_key === 'string' ? body.license_key.trim().toUpperCase() : '';
     const userId = Number(body.user_id) || 0;
     const username = String(body.username || 'Unknown').slice(0, 64);
+    const hwid = typeof body.hwid === 'string' ? body.hwid.trim().slice(0, 128) : '';
 
     if (!keyCode || !userId) {
       return NextResponse.json({ ok: false, error: 'Missing license_key or user_id' }, { status: 400 });
@@ -23,7 +24,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: keyErr.message }, { status: 500 });
     }
     if (!keyRow || !keyRow.active) {
-      return NextResponse.json({ ok: false, error: 'Invalid or inactive key' }, { status: 403 });
+      return NextResponse.json({ ok: false, error: 'Invalid or disabled key' }, { status: 403 });
+    }
+
+    // HWID check per machine
+    if (keyRow.hwid_lock !== false) {
+      if (!hwid) {
+        return NextResponse.json({ ok: false, error: 'HWID missing from executor' }, { status: 403 });
+      }
+      if (keyRow.hwid && keyRow.hwid !== hwid) {
+        return NextResponse.json(
+          { ok: false, error: 'HWID mismatch! Contact admin to reset HWID.' },
+          { status: 403 }
+        );
+      }
+      if (!keyRow.hwid) {
+        await supabase.from('license_keys').update({ hwid }).eq('key_code', keyCode);
+      }
     }
 
     const { data: devices, error: devErr } = await supabase
@@ -40,10 +57,7 @@ export async function POST(req: NextRequest) {
 
     if (!existing && keyRow.max_devices > 0 && usedCount >= keyRow.max_devices) {
       return NextResponse.json(
-        {
-          ok: false,
-          error: `Key limit reached (${usedCount}/${keyRow.max_devices} screens)`,
-        },
+        { ok: false, error: `Key limit reached (${usedCount}/${keyRow.max_devices} screens)` },
         { status: 403 }
       );
     }
