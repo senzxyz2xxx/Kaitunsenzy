@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const phase =
       body.phase === 'completed' || body.phase === 'failed' ? body.phase : 'in_progress';
 
-    const record = {
+    const record: Record<string, unknown> = {
       sync_key: syncKey,
       username: String(body.username || 'Unknown').slice(0, 64),
       user_id: typeof body.user_id === 'number' ? body.user_id : null,
@@ -30,9 +30,12 @@ export async function POST(req: NextRequest) {
       mythic_units: Array.isArray(body.mythic_units) ? body.mythic_units.slice(0, 20) : [],
       team: Array.isArray(body.team) ? body.team.slice(0, 8) : [],
       logs: Array.isArray(body.logs) ? body.logs.slice(-25) : [],
-      snapshot_b64: typeof body.snapshot_b64 === 'string' ? body.snapshot_b64.slice(0, 350000) : null,
       updated_at: new Date().toISOString(),
     };
+
+    if (typeof body.snapshot_b64 === 'string' && body.snapshot_b64.length > 0) {
+      record.snapshot_b64 = body.snapshot_b64.slice(0, 500000);
+    }
 
     const supabase = getSupabaseAdmin();
     const { error } = await supabase

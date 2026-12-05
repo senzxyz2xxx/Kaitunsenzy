@@ -8,7 +8,6 @@ import {
   Eye,
   Gem,
   KeyRound,
-  Monitor,
   Plus,
   RefreshCw,
   Sparkles,
@@ -431,7 +430,7 @@ export default function DashboardPage() {
                       className="inline-flex items-center gap-1.5 rounded-lg bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 transition hover:bg-fuchsia-500/25"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                      ดูจอเรียลไทม์
+                      รายละเอียดสด
                     </button>
                     <button
                       onClick={() => removeKey(acc.sync_key)}
@@ -448,16 +447,16 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Live View Modal */}
+      {/* Live Details Modal */}
       {liveAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-3xl overflow-hidden rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
               <div className="flex items-center gap-3">
-                <Monitor className="h-5 w-5 text-fuchsia-400" />
+                <Activity className="h-5 w-5 text-fuchsia-400" />
                 <div>
                   <h2 className="font-semibold text-white">
-                    Live Screen Monitor — {liveAccount.username}
+                    Live Farm Details — {liveAccount.username}
                   </h2>
                   <p className="font-mono text-xs text-fuchsia-300">{liveAccount.sync_key}</p>
                 </div>
@@ -471,34 +470,27 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid gap-5 p-6 md:grid-cols-2">
-              {/* Left: Live Viewport / Snapshot */}
-              <div className="flex flex-col justify-between rounded-xl border border-white/10 bg-black/60 p-4">
-                {liveAccount.snapshot_b64 ? (
-                  <img
-                    src={`data:image/png;base64,${liveAccount.snapshot_b64}`}
-                    alt="Live Game Snapshot"
-                    className="h-56 w-full rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="flex h-56 flex-col items-center justify-center rounded-lg border border-dashed border-white/10 bg-gradient-to-b from-violet-950/30 to-black/50 p-4 text-center">
-                    {liveAccount.game_icon && (
-                      <img
-                        src={liveAccount.game_icon}
-                        alt="Game"
-                        className="mb-3 h-14 w-14 rounded-xl border border-white/20"
-                      />
-                    )}
-                    <div className="text-sm font-semibold text-fuchsia-200">
+              {/* Left: Account Summary, Team & Rare Units */}
+              <div className="flex flex-col gap-4 rounded-xl border border-white/10 bg-black/60 p-4">
+                <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                  {liveAccount.game_icon && (
+                    <img
+                      src={liveAccount.game_icon}
+                      alt="Game"
+                      className="h-12 w-12 rounded-xl border border-white/15 object-cover"
+                    />
+                  )}
+                  <div>
+                    <div className="text-sm font-semibold text-white">
                       Wave {liveAccount.wave} • Level {liveAccount.level}/{liveAccount.target_level}
                     </div>
-                    <div className="mt-1 text-xs text-zinc-400">{liveAccount.status}</div>
-                    <div className="mt-3 text-[11px] text-zinc-500">
-                      (เปิด LowGraphics 3D Off อยู่ — แสดงผลผ่าน Live Telemetry)
+                    <div className="mt-0.5 text-xs text-zinc-400">
+                      Gems: <b className="text-cyan-300">{(liveAccount.gems || 0).toLocaleString()}</b> • Mode: <b className="text-fuchsia-300">{liveAccount.mode}</b>
                     </div>
                   </div>
-                )}
+                </div>
 
-                <div className="mt-4">
+                <div>
                   <div className="mb-2 text-xs font-semibold text-zinc-400">ทีมที่ใช้งานอยู่:</div>
                   <div className="flex flex-wrap gap-1.5">
                     {(liveAccount.team || []).length > 0 ? (
@@ -513,6 +505,32 @@ export default function DashboardPage() {
                     ) : (
                       <span className="text-xs text-zinc-500">ยังไม่มีข้อมูลทีม</span>
                     )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-2 text-xs font-semibold text-zinc-400">ตัวลับ / ตัวระดับสูงในไอดี:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(liveAccount.secret_units || []).map((u, idx) => (
+                      <span
+                        key={`sec-${idx}`}
+                        className="rounded-lg border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-200"
+                      >
+                        ✨ {u}
+                      </span>
+                    ))}
+                    {(liveAccount.mythic_units || []).map((u, idx) => (
+                      <span
+                        key={`myt-${idx}`}
+                        className="rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/10 px-2.5 py-1 text-xs text-fuchsia-200"
+                      >
+                        {u}
+                      </span>
+                    ))}
+                    {(liveAccount.secret_units || []).length === 0 &&
+                      (liveAccount.mythic_units || []).length === 0 && (
+                        <span className="text-xs text-zinc-500">ยังไม่มี Secret หรือ Mythic</span>
+                      )}
                   </div>
                 </div>
               </div>
