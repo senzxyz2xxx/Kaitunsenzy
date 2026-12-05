@@ -591,9 +591,11 @@ export default function DashboardPage() {
       <div>
         {/* Brand */}
         <div className="mb-6 flex items-center gap-3 px-2">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 shadow-lg shadow-fuchsia-500/25">
-            <Sparkles className="h-5 w-5 text-white" />
-          </span>
+          <img
+            src="/logo.png"
+            alt="SENZY"
+            className="h-9 w-9 shrink-0 rounded-xl border border-fuchsia-500/30 bg-black/50 object-contain p-0.5 shadow-lg shadow-fuchsia-500/20"
+          />
           <div>
             <div className="text-sm font-bold tracking-wide text-white">SENZY</div>
             <div className="text-[11px] text-zinc-500">{t.brandSub}</div>
@@ -705,6 +707,7 @@ export default function DashboardPage() {
             >
               <Menu className="h-5 w-5" />
             </button>
+            <img src="/logo.png" alt="SENZY" className="h-7 w-7 rounded-lg object-contain" />
             <span className="font-bold text-white">SENZY</span>
           </div>
           <div className="flex items-center gap-2">
@@ -922,14 +925,20 @@ export default function DashboardPage() {
                             )}
                           </div>
 
-                          {acc.mythic_units?.length > 0 && (
-                            <div className="mt-3">
-                              <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                                Legendary+
+                          {(acc.secret_units?.length > 0 || acc.mythic_units?.length > 0) && (
+                            <div className="mt-3 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
+                              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-fuchsia-300">
+                                <span>Summon History (Mythic+)</span>
+                                <span className="text-[10px] text-zinc-400">
+                                  {(acc.secret_units?.length || 0) + (acc.mythic_units?.length || 0)}
+                                </span>
                               </div>
                               <div className="flex flex-wrap gap-1.5">
-                                {acc.mythic_units.slice(0, 6).map((u, i) => (
-                                  <UnitBadge key={`m-${i}`} unit={u} />
+                                {(acc.secret_units || []).map((u, i) => (
+                                  <UnitBadge key={`sh-s-${i}`} unit={u} highlight />
+                                ))}
+                                {(acc.mythic_units || []).map((u, i) => (
+                                  <UnitBadge key={`sh-m-${i}`} unit={u} />
                                 ))}
                               </div>
                             </div>
