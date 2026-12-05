@@ -1328,8 +1328,10 @@ export default function DashboardPage() {
                 </div>
 
                 <div>
-                  <div className="mb-2 text-xs font-semibold text-zinc-400">{t.rareTitle}</div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="mb-2 text-xs font-semibold text-fuchsia-300">
+                    Summon History (Mythic+)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
                     {(liveAccount.secret_units || []).map((u, idx) => (
                       <UnitBadge key={`sec-${idx}`} unit={u} highlight />
                     ))}
