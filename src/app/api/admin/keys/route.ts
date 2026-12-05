@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
         : tier === 'premium'
         ? -1
         : 10;
+    const maxHwids = typeof body.max_hwids === 'number' ? body.max_hwids : 1;
     const hwidLock = body.hwid_lock !== false;
 
     const supabase = getSupabaseAdmin();
@@ -90,8 +91,10 @@ export async function POST(req: NextRequest) {
         key_code: keyCode,
         tier,
         max_devices: maxDevices,
+        max_hwids: maxHwids,
         active: true,
         hwid_lock: hwidLock,
+        hwids: [],
         created_by: discordId,
         note,
       })
@@ -126,9 +129,13 @@ export async function PATCH(req: NextRequest) {
     if (typeof body.active === 'boolean') updates.active = body.active;
     if (typeof body.hwid_lock === 'boolean') updates.hwid_lock = body.hwid_lock;
     if (typeof body.max_devices === 'number') updates.max_devices = body.max_devices;
+    if (typeof body.max_hwids === 'number') updates.max_hwids = body.max_hwids;
     if (body.tier === 'normal' || body.tier === 'premium') updates.tier = body.tier;
     if (typeof body.note === 'string') updates.note = body.note.slice(0, 100);
-    if (body.reset_hwid === true) updates.hwid = null;
+    if (body.reset_hwid === true) {
+      updates.hwid = null;
+      updates.hwids = [];
+    }
 
     const supabase = getSupabaseAdmin();
     if (body.reset_devices === true) {

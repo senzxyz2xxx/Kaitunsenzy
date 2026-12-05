@@ -73,9 +73,11 @@ interface LicenseKeyRow {
   key_code: string;
   tier: 'normal' | 'premium';
   max_devices: number;
+  max_hwids: number;
   used_devices: number;
   active: boolean;
   hwid: string | null;
+  hwids?: string[];
   hwid_lock: boolean;
   note: string;
   created_at: string;
@@ -133,6 +135,7 @@ const I18N = {
     genPremium: 'สร้างคีย์พรีเมี่ยม (ไม่จำกัดจอ)',
     notePlaceholder: 'หมายเหตุ (เช่น ชื่อลูกค้า)',
     maxScreensLabel: 'จำนวนจอสูงสุด (Normal)',
+    maxHwidsLabel: 'จำนวนเครื่อง (HWID)',
     hwidLockLabel: 'ล็อค HWID ต่อเครื่อง',
     devices: 'จอ',
     unlimited: 'ไม่จำกัดจอ',
@@ -190,6 +193,7 @@ const I18N = {
     genPremium: 'Create Premium Key (Unlimited)',
     notePlaceholder: 'Note (e.g. customer name)',
     maxScreensLabel: 'Max Screens (Normal)',
+    maxHwidsLabel: 'Max PCs (HWID)',
     hwidLockLabel: 'Lock HWID per PC',
     devices: 'Screens',
     unlimited: 'Unlimited',
@@ -286,6 +290,7 @@ export default function DashboardPage() {
   const [adminKeys, setAdminKeys] = useState<LicenseKeyRow[]>([]);
   const [keyNote, setKeyNote] = useState('');
   const [normalMaxDevices, setNormalMaxDevices] = useState(10);
+  const [maxHwidsInput, setMaxHwidsInput] = useState(1);
   const [hwidLockNew, setHwidLockNew] = useState(true);
 
   const isOwner = useMemo(
@@ -442,6 +447,7 @@ export default function DashboardPage() {
         tier,
         note: keyNote,
         max_devices: tier === 'premium' ? -1 : Math.max(1, Number(normalMaxDevices) || 10),
+        max_hwids: Number(maxHwidsInput) === -1 ? -1 : Math.max(1, Number(maxHwidsInput) || 1),
         hwid_lock: hwidLockNew,
       }),
     });
@@ -1017,7 +1023,7 @@ export default function DashboardPage() {
               <h1 className="mb-5 text-xl font-bold text-white sm:text-2xl">{t.navKeys}</h1>
 
               <div className="mb-6 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                   <input
                     type="text"
                     value={keyNote}
@@ -1033,6 +1039,18 @@ export default function DashboardPage() {
                       max={999}
                       value={normalMaxDevices}
                       onChange={(e) => setNormalMaxDevices(Number(e.target.value))}
+                      className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none focus:border-fuchsia-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 text-xs text-zinc-400">{t.maxHwidsLabel}:</span>
+                    <input
+                      type="number"
+                      min={-1}
+                      max={999}
+                      value={maxHwidsInput}
+                      onChange={(e) => setMaxHwidsInput(Number(e.target.value))}
+                      title="-1 = Unlimited"
                       className="w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-xs text-white outline-none focus:border-fuchsia-500"
                     />
                   </div>
@@ -1095,9 +1113,10 @@ export default function DashboardPage() {
                       <div className="text-xs text-zinc-400">
                         {t.devices}: <b className="text-white">{k.used_devices}</b> /{' '}
                         {k.max_devices < 0 ? t.unlimited : k.max_devices} • HWID:{' '}
-                        <span className="font-mono text-zinc-300">
-                          {k.hwid ? `${k.hwid.slice(0, 14)}...` : t.hwidUnbound}
-                        </span>
+                        <b className="text-cyan-300">
+                          {Array.isArray(k.hwids) ? k.hwids.length : k.hwid ? 1 : 0}
+                        </b>{' '}
+                        / {k.max_hwids < 0 ? '∞' : k.max_hwids || 1}
                         {k.note ? ` • ${k.note}` : ''}
                       </div>
                     </div>
@@ -1116,6 +1135,17 @@ export default function DashboardPage() {
                       >
                         {k.hwid_lock ? <Lock className="h-3 w-3 text-amber-300" /> : <Unlock className="h-3 w-3 text-zinc-400" />}
                         HWID
+                      </button>
+                      <button
+                        onClick={() =>
+                          handlePatchKey(k.key_code, {
+                            max_hwids: (k.max_hwids || 1) + 1,
+                          })
+                        }
+                        className="rounded-lg bg-white/10 px-2 py-1.5 text-[11px] text-zinc-200 hover:bg-white/20"
+                        title="เพิ่มจำนวนเครื่อง (HWID)"
+                      >
+                        +1 HWID
                       </button>
                       <button
                         onClick={() => handlePatchKey(k.key_code, { reset_hwid: true })}

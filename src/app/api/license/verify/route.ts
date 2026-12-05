@@ -24,25 +24,43 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: keyErr.message }, { status: 500 });
     }
     if (!keyRow || !keyRow.active) {
-      return NextResponse.json({ ok: false, error: 'Invalid or disabled key' }, { status: 403 });
+      return NextResponse.json(
+        { ok: false, error: 'คีย์ไม่ถูกต้องหรือถูกปิดใช้งาน (Invalid or disabled key)' },
+        { status: 403 }
+      );
     }
 
-    // HWID check per machine
+    // Multi-HWID check
     if (keyRow.hwid_lock !== false) {
       if (!hwid) {
-        return NextResponse.json({ ok: false, error: 'HWID missing from executor' }, { status: 403 });
+        return NextResponse.json({ ok: false, error: 'ไม่พบ HWID จากตัวรัน (Missing HWID)' }, { status: 403 });
       }
-      if (keyRow.hwid && keyRow.hwid !== hwid) {
-        return NextResponse.json(
-          { ok: false, error: 'HWID mismatch! Contact admin to reset HWID.' },
-          { status: 403 }
-        );
-      }
-      if (!keyRow.hwid) {
-        await supabase.from('license_keys').update({ hwid }).eq('key_code', keyCode);
+      const existingHwids: string[] = Array.isArray(keyRow.hwids)
+        ? keyRow.hwids
+        : keyRow.hwid
+        ? [keyRow.hwid]
+        : [];
+      const maxHwids = typeof keyRow.max_hwids === 'number' ? keyRow.max_hwids : 1;
+
+      if (!existingHwids.includes(hwid)) {
+        if (maxHwids > 0 && existingHwids.length >= maxHwids) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: `เครื่องเต็มแล้ว ไม่สามารถใช้งานได้ (HWID ${existingHwids.length}/${maxHwids})`,
+            },
+            { status: 403 }
+          );
+        }
+        const updatedHwids = [...existingHwids, hwid];
+        await supabase
+          .from('license_keys')
+          .update({ hwids: updatedHwids, hwid: updatedHwids[0] })
+          .eq('key_code', keyCode);
       }
     }
 
+    // Screen / Account limit check
     const { data: devices, error: devErr } = await supabase
       .from('license_devices')
       .select('user_id')
@@ -57,7 +75,10 @@ export async function POST(req: NextRequest) {
 
     if (!existing && keyRow.max_devices > 0 && usedCount >= keyRow.max_devices) {
       return NextResponse.json(
-        { ok: false, error: `Key limit reached (${usedCount}/${keyRow.max_devices} screens)` },
+        {
+          ok: false,
+          error: `จอเต็มแล้ว ไม่สามารถใช้งานได้ (${usedCount}/${keyRow.max_devices} จอ)`,
+        },
         { status: 403 }
       );
     }
