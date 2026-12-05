@@ -3,6 +3,7 @@ import { getSupabaseAdmin } from '@/lib/supabase';
 import { getAssetThumbnails, getAvatarHeadshotUrl, getGameIconUrl } from '@/lib/roblox';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 interface UnitObj {
   id?: string;
