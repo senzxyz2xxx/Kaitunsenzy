@@ -266,7 +266,7 @@ function UnitBadge({ unit, highlight }: { unit: UnitInfo; highlight?: boolean })
         </span>
       )}
       <span className="max-w-[120px] truncate">{unit.name}</span>
-      {(unit.count || 1) > 1 && (
+      {typeof unit.count === 'number' && unit.count >= 1 && (
         <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
           x{unit.count}
         </span>
@@ -1329,19 +1329,67 @@ export default function DashboardPage() {
 
                 <div>
                   <div className="mb-2 text-xs font-semibold text-fuchsia-300">
-                    Summon History (Mythic+)
+                    Summon History
                   </div>
-                  <div className="flex flex-wrap gap-1.5 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
-                    {(liveAccount.secret_units || []).map((u, idx) => (
-                      <UnitBadge key={`sec-${idx}`} unit={u} highlight />
-                    ))}
-                    {(liveAccount.mythic_units || []).map((u, idx) => (
-                      <UnitBadge key={`myt-${idx}`} unit={u} />
-                    ))}
-                    {(liveAccount.secret_units || []).length === 0 &&
-                      (liveAccount.mythic_units || []).length === 0 && (
-                        <span className="text-xs text-zinc-500">{t.noRare}</span>
-                      )}
+                  <div className="space-y-3 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
+                    {(() => {
+                      const allHistory = [
+                        ...(liveAccount.secret_units || []),
+                        ...(liveAccount.mythic_units || []),
+                      ];
+                      const secrets = allHistory.filter(
+                        (u) => u.rarity === 'Secret' || u.rarity === 'Divine'
+                      );
+                      const mythics = allHistory.filter(
+                        (u) => !u.rarity || u.rarity === 'Mythic'
+                      );
+                      const legendaries = allHistory.filter((u) => u.rarity === 'Legendary');
+
+                      if (allHistory.length === 0) {
+                        return <span className="text-xs text-zinc-500">{t.noRare}</span>;
+                      }
+
+                      return (
+                        <>
+                          {secrets.length > 0 && (
+                            <div>
+                              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                                Secret / Divine
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {secrets.map((u, idx) => (
+                                  <UnitBadge key={`sec-${idx}`} unit={u} highlight />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {mythics.length > 0 && (
+                            <div>
+                              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-fuchsia-300">
+                                Mythic
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {mythics.map((u, idx) => (
+                                  <UnitBadge key={`myt-${idx}`} unit={u} />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {legendaries.length > 0 && (
+                            <div>
+                              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-yellow-300">
+                                Legendary
+                              </div>
+                              <div className="flex flex-wrap gap-1.5">
+                                {legendaries.map((u, idx) => (
+                                  <UnitBadge key={`leg-${idx}`} unit={u} />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
