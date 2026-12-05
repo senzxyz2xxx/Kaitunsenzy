@@ -544,12 +544,16 @@ export default function DashboardPage() {
     [accounts, liveAccountKey]
   );
 
-  const navItems = [
+  const navItems: Array<{
+    id: 'dashboard' | 'webhook' | 'keys' | 'settings';
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
     { id: 'webhook', label: t.navWebhook, icon: Bell },
-    ...(isOwner ? [{ id: 'keys', label: t.navKeys, icon: KeyRound }] : []),
+    ...(isOwner ? [{ id: 'keys' as const, label: t.navKeys, icon: KeyRound }] : []),
     { id: 'settings', label: t.navSettings, icon: Settings },
-  ] as const;
+  ];
 
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-[#0c0a14] p-4">
