@@ -8,7 +8,6 @@ import {
   Copy,
   Crown,
   Eye,
-  Flame,
   Gem,
   Globe,
   KeyRound,
@@ -21,15 +20,11 @@ import {
   RefreshCw,
   RotateCcw,
   Settings,
-  Shield,
   Sparkles,
-  Swords,
   Trash2,
-  TrendingUp,
   Unlock,
   X,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
@@ -40,6 +35,50 @@ interface UnitInfo {
   icon_url?: string;
   count?: number;
   rarity?: string;
+}
+
+interface GearItem {
+  n: string;
+  r: string;
+  g?: string;
+  q?: number;
+  l?: number;
+  at?: string;
+}
+
+interface GearInfo {
+  team?: { unit: string; items: GearItem[] }[];
+  best?: GearItem[];
+  drops?: GearItem[];
+  counts?: Record<string, number> | unknown[];
+  used?: number;
+  cap?: number;
+}
+
+const GEAR_COLOR: Record<string, string> = {
+  Common: 'border-zinc-500/40 bg-zinc-500/10 text-zinc-300',
+  Rare: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
+  Epic: 'border-violet-500/40 bg-violet-500/10 text-violet-200',
+  Legendary: 'border-amber-400/40 bg-amber-500/10 text-amber-200',
+  Mythic: 'border-rose-500/40 bg-rose-500/10 text-rose-200',
+  Limited: 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200',
+  Secret: 'border-fuchsia-400/50 bg-fuchsia-500/15 text-fuchsia-100',
+  Divine: 'border-yellow-300/50 bg-yellow-400/15 text-yellow-100',
+};
+
+function GearChip({ item }: { item: GearItem }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] ${
+        GEAR_COLOR[item.r] || GEAR_COLOR.Common
+      }`}
+      title={`${item.r}${item.q != null ? ` • ${item.q}%` : ''}`}
+    >
+      <span className="font-medium">{item.n}</span>
+      {item.g ? <b className="text-white">{item.g}</b> : null}
+      {item.l ? <span className="text-white/70">+{item.l}</span> : null}
+    </span>
+  );
 }
 
 interface FarmAccount {
@@ -72,6 +111,7 @@ interface FarmAccount {
   updated_at: string;
   game_icon: string | null;
   avatar_url: string | null;
+  gear?: GearInfo | null;
 }
 
 interface DiscordUser {
@@ -850,208 +890,93 @@ export default function DashboardPage() {
                   <p className="mt-1 text-xs text-zinc-500">{t.emptyDesc}</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {filtered.map((acc) => {
-                    const pct = Math.min(
-                      100,
-                      Math.round(((acc.level || 0) / Math.max(1, acc.target_level || 55)) * 100)
-                    );
                     const online = isOnline(acc.updated_at);
-                    const modeDesc = [acc.mode, acc.sub_mode, acc.stage_name, acc.difficulty]
+                    const farmText = [
+                      acc.mode === 'Kaitun' ? null : acc.mode,
+                      (acc.sub_mode || '').replace(/^Cycle:/, ''),
+                      acc.stage_name,
+                      acc.difficulty,
+                    ]
                       .filter(Boolean)
                       .join(' • ');
 
                     return (
                       <div
                         key={acc.sync_key}
-                        className="flex flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-4 transition hover:border-fuchsia-500/40"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setLiveAccountKey(acc.sync_key)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') setLiveAccountKey(acc.sync_key);
+                        }}
+                        className="group flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3.5 transition hover:border-fuchsia-500/40 hover:bg-white/[0.05]"
                       >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-black/50">
-                                {acc.game_icon ? (
-                                  <img src={acc.game_icon} alt="Game" className="h-full w-full object-cover" />
-                                ) : (
-                                  <div className="flex h-full w-full items-center justify-center text-xs text-zinc-500">
-                                    APL
-                                  </div>
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="truncate font-semibold text-white">{acc.username}</span>
-                                  <span
-                                    className={`h-2 w-2 shrink-0 rounded-full ${
-                                      online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-zinc-600'
-                                    }`}
-                                  />
-                                </div>
-                                <span
-                                  className={`mt-1 inline-block rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${getKeyColor(
-                                    acc.sync_key
-                                  )}`}
-                                >
-                                  {acc.sync_key}
-                                </span>
-                              </div>
-                            </div>
-
-                            {acc.phase === 'completed' ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> {t.done}
-                              </span>
-                            ) : acc.phase === 'failed' ? (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-300">
-                                <XCircle className="h-3.5 w-3.5" /> {t.failed}
-                              </span>
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-white/15 bg-black/50">
+                            {acc.game_icon ? (
+                              <img src={acc.game_icon} alt="Game" className="h-full w-full object-cover" />
                             ) : (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 text-[11px] font-medium text-cyan-300">
-                                <Activity className="h-3.5 w-3.5 animate-pulse" /> {t.farming}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="mt-3 truncate rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-fuchsia-200">
-                            {modeDesc}
-                          </div>
-
-                          <div
-                            className={`mt-3 rounded-xl border px-3 py-2.5 text-xs ${
-                              acc.has_secret
-                                ? 'border-amber-400/40 bg-amber-500/10 text-amber-200'
-                                : 'border-white/10 bg-black/30 text-zinc-400'
-                            }`}
-                          >
-                            <div className="font-semibold">
-                              {acc.has_secret ? t.secretYes : t.secretNo}
-                            </div>
-                            {acc.has_secret && acc.secret_units?.length > 0 && (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {acc.secret_units.map((u, idx) => (
-                                  <UnitBadge key={idx} unit={u} highlight />
-                                ))}
+                              <div className="flex h-full w-full items-center justify-center text-[10px] text-zinc-500">
+                                APL
                               </div>
                             )}
                           </div>
-
-                          {(acc.secret_units?.length > 0 || acc.mythic_units?.length > 0) && (
-                            <div className="mt-3 rounded-xl border border-fuchsia-500/20 bg-fuchsia-950/15 p-3">
-                              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-fuchsia-300">
-                                <span>Summon History (Mythic+)</span>
-                                <span className="text-[10px] text-zinc-400">
-                                  {(acc.secret_units?.length || 0) + (acc.mythic_units?.length || 0)}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {(acc.secret_units || []).map((u, i) => (
-                                  <UnitBadge key={`sh-s-${i}`} unit={u} highlight />
-                                ))}
-                                {(acc.mythic_units || []).map((u, i) => (
-                                  <UnitBadge key={`sh-m-${i}`} unit={u} />
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {acc.team?.length > 0 && (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
-                              {acc.team.map((u, i) => (
-                                <UnitBadge key={i} unit={u} />
-                              ))}
-                            </div>
-                          )}
-
-                          <div className="mt-4">
-                            <div className="mb-1.5 flex items-center justify-between text-xs">
-                              <span className="text-zinc-400">
-                                Level <b className="text-white">{acc.level}</b> / {acc.target_level}
-                              </span>
-                              <span className="font-semibold text-fuchsia-300">{pct}%</span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all duration-500"
-                                style={{ width: `${pct}%` }}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-sm font-semibold text-white">{acc.username}</span>
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-zinc-600'
+                                }`}
                               />
+                              {acc.has_secret && (
+                                <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                              )}
                             </div>
-                          </div>
-
-                          <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs">
-                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
-                              <Gem className="h-4 w-4 text-cyan-400" />
-                              <div>
-                                <div className="text-[10px] text-zinc-500">Gems</div>
-                                <div className="font-semibold text-white">
-                                  {(acc.gems || 0).toLocaleString()}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
-                              <TrendingUp className="h-4 w-4 text-emerald-400" />
-                              <div>
-                                <div className="text-[10px] text-zinc-500">
-                                  {lang === 'th' ? 'เพชร/ชม.' : 'Gems/hr'}
-                                </div>
-                                <div className="font-semibold text-emerald-300">
-                                  +{(acc.gems_per_hour || 0).toLocaleString()}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
-                              <Zap className="h-4 w-4 text-amber-400" />
-                              <div>
-                                <div className="text-[10px] text-zinc-500">
-                                  {lang === 'th' ? 'พลังทีม' : 'Power'}
-                                </div>
-                                <div className="font-semibold text-white">
-                                  {(acc.power || 0).toLocaleString()}
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 rounded-xl bg-black/30 px-3 py-2">
-                              <Swords className="h-4 w-4 text-fuchsia-400" />
-                              <div>
-                                <div className="text-[10px] text-zinc-500">Wave</div>
-                                <div className="font-semibold text-white">{acc.wave || 0}</div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 font-medium text-rose-200">
-                              <Flame className="h-3 w-3 text-rose-400" />
-                              {lang === 'th' ? 'ปั้นแดง' : 'Red Star'}: {acc.red_stars || 0}/4
+                            <span
+                              className={`mt-0.5 inline-block rounded border px-1.5 py-px font-mono text-[10px] font-semibold ${getKeyColor(
+                                acc.sync_key
+                              )}`}
+                            >
+                              {acc.sync_key}
                             </span>
-                            {acc.guild_name && (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2 py-0.5 font-medium text-violet-200">
-                                <Shield className="h-3 w-3 text-violet-400" />
-                                {acc.guild_name}
-                              </span>
-                            )}
-                            {acc.team_up && (
-                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-medium text-amber-200">
-                                {acc.team_up}
-                              </span>
-                            )}
                           </div>
-
-                          <div className="mt-3 truncate text-xs text-zinc-400">
-                            {t.statusLabel} <span className="text-zinc-200">{acc.status}</span>
-                          </div>
+                          {acc.phase === 'completed' ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
+                          ) : acc.phase === 'failed' ? (
+                            <XCircle className="h-4 w-4 shrink-0 text-rose-300" />
+                          ) : (
+                            <Activity className="h-4 w-4 shrink-0 animate-pulse text-cyan-300" />
+                          )}
                         </div>
 
-                        <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3">
-                          <span className="text-[11px] text-zinc-500">
+                        <div
+                          className="truncate rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-fuchsia-200"
+                          title={acc.status}
+                        >
+                          {farmText || '-'}
+                        </div>
+
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-white">
+                            <Gem className="h-3.5 w-3.5 text-cyan-400" />
+                            {(acc.gems || 0).toLocaleString()}
+                          </span>
+                          <span className="font-medium text-emerald-300">
+                            +{(acc.gems_per_hour || 0).toLocaleString()}/{lang === 'th' ? 'ชม.' : 'hr'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[10px] text-zinc-500">
+                          <span>
                             {t.updated} {formatTimeAgo(acc.updated_at, lang)}
                           </span>
-                          <button
-                            onClick={() => setLiveAccountKey(acc.sync_key)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-fuchsia-500/15 px-3 py-1.5 text-xs font-medium text-fuchsia-200 hover:bg-fuchsia-500/25"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1 text-fuchsia-300 group-hover:text-fuchsia-200">
+                            <Eye className="h-3 w-3" />
                             {t.detailsBtn}
-                          </button>
+                          </span>
                         </div>
                       </div>
                     );
@@ -1322,7 +1247,7 @@ export default function DashboardPage() {
       {/* Live Details Modal */}
       {liveAccount && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-4">
-          <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
+          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-fuchsia-500/30 bg-[#110f1b] shadow-2xl">
             <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-[#110f1b] px-4 py-3 sm:px-6">
               <div className="flex items-center gap-2.5">
                 <Activity className="h-5 w-5 text-fuchsia-400" />
@@ -1374,6 +1299,38 @@ export default function DashboardPage() {
                       {[liveAccount.mode, liveAccount.sub_mode, liveAccount.stage_name, liveAccount.difficulty]
                         .filter(Boolean)
                         .join(' • ')}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs">
+                  <div className="text-zinc-400">
+                    {t.statusLabel} <span className="text-zinc-200">{liveAccount.status}</span>
+                  </div>
+                  <div className={liveAccount.has_secret ? 'font-semibold text-amber-300' : 'text-zinc-400'}>
+                    {liveAccount.has_secret ? t.secretYes : t.secretNo}
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                      <span>
+                        Level <b className="text-white">{liveAccount.level}</b> / {liveAccount.target_level}
+                      </span>
+                      <span>
+                        {t.updated} {formatTimeAgo(liveAccount.updated_at, lang)}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              ((liveAccount.level || 0) / Math.max(1, liveAccount.target_level || 55)) * 100
+                            )
+                          )}%`,
+                        }}
+                      />
                     </div>
                   </div>
                 </div>
@@ -1472,6 +1429,87 @@ export default function DashboardPage() {
                     <div className="text-zinc-500">-</div>
                   )}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-black/60 p-4 md:col-span-2">
+                <div className="mb-3 flex items-center justify-between text-xs font-semibold">
+                  <span className="text-amber-300">{lang === 'th' ? 'เกียร์' : 'Gear'}</span>
+                  {liveAccount.gear?.cap ? (
+                    <span className="text-zinc-400">
+                      {lang === 'th' ? 'กระเป๋า' : 'Bag'}{' '}
+                      <b className="text-white">
+                        {liveAccount.gear.used || 0}/{liveAccount.gear.cap}
+                      </b>
+                    </span>
+                  ) : null}
+                </div>
+                {!liveAccount.gear ? (
+                  <span className="text-xs text-zinc-500">
+                    {lang === 'th'
+                      ? 'ยังไม่มีข้อมูลเกียร์ (อัปเดตสคริปต์เป็นเวอร์ชันล่าสุด)'
+                      : 'No gear data yet (update the script)'}
+                  </span>
+                ) : (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <div className="mb-1.5 text-[11px] font-semibold text-zinc-400">
+                        {lang === 'th' ? 'เกียร์ที่ทีมใส่อยู่' : 'Team gear'}
+                      </div>
+                      <div className="space-y-1.5">
+                        {(liveAccount.gear.team || []).map((row, i) => (
+                          <div key={i} className="flex flex-wrap items-center gap-1.5">
+                            <span className="w-full text-[11px] text-zinc-300 sm:w-36 sm:truncate">{row.unit}</span>
+                            {row.items.length > 0 ? (
+                              row.items.map((g, j) => <GearChip key={j} item={g} />)
+                            ) : (
+                              <span className="text-[11px] text-zinc-600">-</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                      {liveAccount.gear.counts && !Array.isArray(liveAccount.gear.counts) && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {Object.entries(liveAccount.gear.counts).map(([r, n]) => (
+                            <span
+                              key={r}
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] ${
+                                GEAR_COLOR[r] || GEAR_COLOR.Common
+                              }`}
+                            >
+                              {r} {n}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="space-y-3">
+                      <div>
+                        <div className="mb-1.5 text-[11px] font-semibold text-zinc-400">
+                          {lang === 'th' ? 'ได้รับล่าสุด (ทองขึ้นไป)' : 'Recent drops (Legendary+)'}
+                        </div>
+                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                          {(liveAccount.gear.drops || []).length > 0 ? (
+                            (liveAccount.gear.drops || []).map((g, i) => <GearChip key={i} item={g} />)
+                          ) : (
+                            <span className="text-[11px] text-zinc-600">-</span>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="mb-1.5 text-[11px] font-semibold text-zinc-400">
+                          {lang === 'th' ? 'เกียร์สำรองที่ดีที่สุด' : 'Best spare gear'}
+                        </div>
+                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                          {(liveAccount.gear.best || []).length > 0 ? (
+                            (liveAccount.gear.best || []).map((g, i) => <GearChip key={i} item={g} />)
+                          ) : (
+                            <span className="text-[11px] text-zinc-600">-</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

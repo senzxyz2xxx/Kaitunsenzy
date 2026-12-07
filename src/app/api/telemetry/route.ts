@@ -76,6 +76,19 @@ export async function POST(req: NextRequest) {
       updated_at: new Date().toISOString(),
     };
 
+    if (body.gear && typeof body.gear === 'object' && !Array.isArray(body.gear)) {
+      const g = body.gear;
+      const arr = (v: unknown, n: number) => (Array.isArray(v) ? v.slice(0, n) : []);
+      record.gear = {
+        team: arr(g.team, 8),
+        best: arr(g.best, 12),
+        drops: arr(g.drops, 20),
+        counts: g.counts && typeof g.counts === 'object' ? g.counts : {},
+        used: Number(g.used) || 0,
+        cap: Number(g.cap) || 0,
+      };
+    }
+
     if (typeof body.snapshot_b64 === 'string' && body.snapshot_b64.length > 0) {
       record.snapshot_b64 = body.snapshot_b64.slice(0, 500000);
     }
@@ -147,9 +160,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from('farm_accounts')
       .upsert(record, { onConflict: 'sync_key' });
+
+    // "gear" column not added in Supabase yet -> save everything else
+    if (error && 'gear' in record && /gear/i.test(error.message)) {
+      delete record.gear;
+      ({ error } = await supabase.from('farm_accounts').upsert(record, { onConflict: 'sync_key' }));
+    }
 
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
