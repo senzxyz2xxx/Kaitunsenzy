@@ -556,7 +556,7 @@ export default function DashboardPage() {
 
   const sectionAccounts = useMemo(() => {
     if (section === 'gems') {
-      return accounts.filter((a) => a.mode === 'GemsFarm' || a.mode === 'GemsOnly');
+      return accounts.filter((a) => a.mode === 'GemsFarm' || a.mode === 'GemsOnly' || a.mode === 'Kaitun');
     }
     if (section === 'secret') {
       return accounts.filter((a) => a.mode === 'SecretHunt');
