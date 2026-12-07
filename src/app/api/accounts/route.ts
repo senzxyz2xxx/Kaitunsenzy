@@ -5,6 +5,11 @@ import { getAssetThumbnails, getAvatarHeadshotUrl, getGameIconUrl } from '@/lib/
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+// no snapshot_b64 here: it can be ~500 KB per account and the page never shows it
+const BASE_COLUMNS =
+  'sync_key, license_key, username, user_id, place_id, mode, sub_mode, stage_name, difficulty, level, target_level, gems, initial_gems, gems_per_hour, power, red_stars, guild_name, team_up, wave, status, phase, has_secret, secret_units, mythic_units, team, logs, updated_at';
+let gearColumn = true; // turned off if the "gear" column hasn't been added in Supabase yet
+
 interface UnitObj {
   id?: string;
   name?: string;
@@ -55,20 +60,29 @@ export async function GET(req: NextRequest) {
     }
 
     const supabase = getSupabaseAdmin();
-    let query = supabase
-      .from('farm_accounts')
-      .select('*')
-      .order('updated_at', { ascending: false });
+    const run = (columns: string) => {
+      let query = supabase
+        .from('farm_accounts')
+        .select(columns)
+        .order('updated_at', { ascending: false });
+      if (licenseParam && keys.length > 0) {
+        query = query.or(`license_key.eq.${licenseParam},sync_key.in.(${keys.join(',')})`);
+      } else if (licenseParam) {
+        query = query.eq('license_key', licenseParam);
+      } else {
+        query = query.in('sync_key', keys);
+      }
+      return query;
+    };
 
-    if (licenseParam && keys.length > 0) {
-      query = query.or(`license_key.eq.${licenseParam},sync_key.in.(${keys.join(',')})`);
-    } else if (licenseParam) {
-      query = query.eq('license_key', licenseParam);
-    } else {
-      query = query.in('sync_key', keys);
+    let result = await run(gearColumn ? BASE_COLUMNS + ', gear' : BASE_COLUMNS);
+    if (result.error && gearColumn && /gear/i.test(result.error.message)) {
+      gearColumn = false;
+      result = await run(BASE_COLUMNS);
     }
-
-    const { data, error } = await query;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data = result.data as unknown as Record<string, any>[] | null;
+    const error = result.error;
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }

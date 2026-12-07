@@ -461,8 +461,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     fetchAccounts(true);
-    const id = setInterval(() => fetchAccounts(false), 2500);
-    return () => clearInterval(id);
+    // the script reports every 60s, so polling faster only burns Vercel CPU.
+    // Paused while the tab is hidden, refreshed right away when it comes back.
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') fetchAccounts(false);
+    }, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') fetchAccounts(false);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [keys]);
 
   const loadAdminKeys = async () => {
@@ -1416,7 +1427,7 @@ export default function DashboardPage() {
               <div className="flex flex-col rounded-xl border border-white/10 bg-black/60 p-4">
                 <div className="mb-2 flex items-center justify-between text-xs font-semibold text-zinc-400">
                   <span>{t.logsTitle}</span>
-                  <span className="text-emerald-400">● Live 2.5s</span>
+                  <span className="text-emerald-400">● Live 30s</span>
                 </div>
                 <div className="h-56 space-y-1.5 overflow-y-auto font-mono text-xs sm:h-64">
                   {(liveAccount.logs || []).length > 0 ? (
